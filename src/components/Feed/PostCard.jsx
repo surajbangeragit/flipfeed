@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   doc, updateDoc, arrayUnion, arrayRemove,
-  collection, addDoc, query, orderBy,
+  collection, addDoc, query,
   onSnapshot, serverTimestamp, increment,
 } from 'firebase/firestore'
 import { db } from '../../firebase/config'
@@ -53,8 +53,7 @@ export default function PostCard({ post }) {
     if (!showComments && !loaded) {
       // Subscribe to comments in real time
       const q = query(
-        collection(db, 'posts', post.id, 'comments'),
-        orderBy('createdAt', 'asc')
+        collection(db, 'posts', post.id, 'comments')
       )
       onSnapshot(q, (snap) => {
         setComments(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
