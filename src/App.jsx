@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import Login from './components/Auth/Login'
 import Register from './components/Auth/Register'
+import ForgotPassword from './components/Auth/ForgotPassword'
 import Feed from './components/Feed/Feed'
 import Profile from './components/Profile/Profile'
 import Navbar from './components/Layout/Navbar'
@@ -36,6 +37,10 @@ function AppRoutes() {
       <Route
         path="/register"
         element={currentUser ? <Navigate to="/feed" replace /> : <Register />}
+      />
+      <Route
+        path="/forgot-password"
+        element={currentUser ? <Navigate to="/feed" replace /> : <ForgotPassword />}
       />
 
       {/* Protected */}

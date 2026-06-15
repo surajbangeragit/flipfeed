@@ -72,6 +72,7 @@ export default function Login() {
               onChange={(e) => setPassword(e.target.value)}
               required
             />
+            <Link to="/forgot-password" className="forgot-link">Forgot password?</Link>
           </div>
           <button className="btn-primary" type="submit" disabled={loading}>
             {loading ? 'Logging in…' : 'Log In'}

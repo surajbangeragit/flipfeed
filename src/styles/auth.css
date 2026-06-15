@@ -152,3 +152,28 @@
   font-size: 0.85rem;
   margin-bottom: 1rem;
 }
+
+.auth-success {
+  background: rgba(34,197,94,0.15);
+  border: 1px solid rgba(34,197,94,0.4);
+  color: #86efac;
+  padding: 0.8rem 1rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.forgot-link {
+  display: block;
+  text-align: right;
+  font-size: 0.8rem;
+  color: rgba(255,255,255,0.4);
+  text-decoration: none;
+  margin-top: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.forgot-link:hover {
+  color: #a78bfa;
+}
