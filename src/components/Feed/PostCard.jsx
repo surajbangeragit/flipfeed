@@ -1,8 +1,12 @@
 import { useState } from 'react'
-import { doc, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore'
+import {
+  doc, updateDoc, arrayUnion, arrayRemove,
+  collection, addDoc, query, orderBy,
+  onSnapshot, serverTimestamp, increment,
+} from 'firebase/firestore'
 import { db } from '../../firebase/config'
 import { useAuth } from '../../contexts/AuthContext'
-import { FiHeart, FiMessageCircle, FiShare2 } from 'react-icons/fi'
+import { FiHeart, FiMessageCircle, FiShare2, FiSend } from 'react-icons/fi'
 import { FaHeart } from 'react-icons/fa'
 import '../../styles/feed.css'
 
@@ -18,9 +22,17 @@ function timeAgo(ts) {
 }
 
 export default function PostCard({ post }) {
-  const { currentUser } = useAuth()
+  const { currentUser, userProfile } = useAuth()
   const [likes, setLikes] = useState(post.likes || [])
   const [sharing, setSharing] = useState(false)
+
+  // Comments state
+  const [showComments, setShowComments] = useState(false)
+  const [comments, setComments] = useState([])
+  const [commentText, setCommentText] = useState('')
+  const [commentCount, setCommentCount] = useState(post.commentCount || 0)
+  const [posting, setPosting] = useState(false)
+  const [loaded, setLoaded] = useState(false)
 
   const liked = currentUser && likes.includes(currentUser.uid)
   const initials = (post.authorName || 'U').charAt(0).toUpperCase()
@@ -34,6 +46,44 @@ export default function PostCard({ post }) {
     } else {
       await updateDoc(ref, { likes: arrayUnion(currentUser.uid) })
       setLikes((prev) => [...prev, currentUser.uid])
+    }
+  }
+
+  function toggleComments() {
+    if (!showComments && !loaded) {
+      // Subscribe to comments in real time
+      const q = query(
+        collection(db, 'posts', post.id, 'comments'),
+        orderBy('createdAt', 'asc')
+      )
+      onSnapshot(q, (snap) => {
+        setComments(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
+      })
+      setLoaded(true)
+    }
+    setShowComments((prev) => !prev)
+  }
+
+  async function submitComment(e) {
+    e.preventDefault()
+    if (!commentText.trim() || !currentUser) return
+    setPosting(true)
+    try {
+      await addDoc(collection(db, 'posts', post.id, 'comments'), {
+        text: commentText.trim(),
+        authorId: currentUser.uid,
+        authorName: userProfile?.displayName || currentUser.displayName || 'Anonymous',
+        authorPhoto: currentUser.photoURL || '',
+        createdAt: serverTimestamp(),
+      })
+      // Increment comment count on the post
+      await updateDoc(doc(db, 'posts', post.id), { commentCount: increment(1) })
+      setCommentCount((prev) => prev + 1)
+      setCommentText('')
+    } catch (err) {
+      console.error('Comment failed:', err)
+    } finally {
+      setPosting(false)
     }
   }
 
@@ -55,11 +105,7 @@ export default function PostCard({ post }) {
     <div className="post-card">
       <div className="post-header">
         <div className="post-avatar">
-          {post.authorPhoto ? (
-            <img src={post.authorPhoto} alt="avatar" />
-          ) : (
-            initials
-          )}
+          {post.authorPhoto ? <img src={post.authorPhoto} alt="avatar" /> : initials}
         </div>
         <div>
           <div className="post-author-name">{post.authorName || 'Anonymous'}</div>
@@ -70,18 +116,14 @@ export default function PostCard({ post }) {
       <div className="post-content">{post.content}</div>
 
       <div className="post-actions">
-        <button
-          className={`action-btn ${liked ? 'liked' : ''}`}
-          onClick={toggleLike}
-          title="Like"
-        >
+        <button className={`action-btn ${liked ? 'liked' : ''}`} onClick={toggleLike} title="Like">
           {liked ? <FaHeart size={16} /> : <FiHeart size={16} />}
           <span className="action-count">{likes.length}</span>
         </button>
 
-        <button className="action-btn" title="Comment (coming soon)">
+        <button className="action-btn" onClick={toggleComments} title="Comments">
           <FiMessageCircle size={16} />
-          <span className="action-count">{post.commentCount || 0}</span>
+          <span className="action-count">{commentCount}</span>
         </button>
 
         <button className="action-btn" onClick={handleShare} disabled={sharing} title="Share">
@@ -89,6 +131,49 @@ export default function PostCard({ post }) {
           <span>Share</span>
         </button>
       </div>
+
+      {/* Comments Section */}
+      {showComments && (
+        <div className="comments-section">
+          {comments.length === 0 && (
+            <p className="no-comments">No comments yet. Be the first!</p>
+          )}
+
+          {comments.map((c) => {
+            const cInitials = (c.authorName || 'U').charAt(0).toUpperCase()
+            return (
+              <div key={c.id} className="comment">
+                <div className="comment-avatar">
+                  {c.authorPhoto ? (
+                    <img src={c.authorPhoto} alt="avatar" />
+                  ) : (
+                    cInitials
+                  )}
+                </div>
+                <div className="comment-body">
+                  <div className="comment-author">{c.authorName}</div>
+                  <div className="comment-text">{c.text}</div>
+                  <div className="comment-time">{timeAgo(c.createdAt)}</div>
+                </div>
+              </div>
+            )
+          })}
+
+          <form className="comment-form" onSubmit={submitComment}>
+            <input
+              type="text"
+              className="comment-input"
+              placeholder="Write a comment…"
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+              maxLength={200}
+            />
+            <button className="comment-submit" type="submit" disabled={posting || !commentText.trim()}>
+              <FiSend size={15} />
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   )
 }
